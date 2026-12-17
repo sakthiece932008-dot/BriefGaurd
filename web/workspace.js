@@ -49,7 +49,7 @@ function snapshot(note){
  left=Math.max(n-2,0);right=n-1;save();
 }
 function select(x){
- p=x;proposal=null;drafts={};job=null;el('busy').textContent='';
+ p=x;proposal=null;drafts={};job=null;cache.clear();el('busy').textContent='';
  right=p?p.versions.length-1:0;left=Math.max(0,right-1);
 }
 function go(i){page=i;msg('');render();scrollTo(0,0)}
@@ -149,7 +149,7 @@ async function action(a,i){
  case 'open':select(db.projects[i]);go(1);break;
  case 'new':go(8);break;
  case 'sample':go(8);el('raw').value=Object.values(SAMPLES)[i];el('name').value=['Website','Service site','Mobile app'][i];break;
- case 'remove':if(confirm('Delete this project and its version history?')){if(p===db.projects[i])select(null);db.projects.splice(+i,1);save();render()}break;
+ case 'remove':if(confirm('Delete this project and its version history? A previous desktop save may remain until the next save.')){if(p===db.projects[i])select(null);db.projects.splice(+i,1);save();render()}break;
  case 'create':{
    const original=el('raw').value;
    if(original.trim().length<5||original.length>15000)throw Error('Enter 5–15,000 characters.');
@@ -165,8 +165,12 @@ async function action(a,i){
    const next=clone(s);
    for(const k of a==='all'?keys:[i]){
      const text=drafts[k]?.trim();
-     if(text){next.answers.push({key:k,text,time:now()});delete next.waivers[k];
-       for(const id of Object.keys(next.decisions))if(id===k||id.startsWith(k+'/'))delete next.decisions[id];}
+     if(text){
+       next.answers.push({key:k,text,time:now()});delete next.waivers[k];
+       const newSource='A'+next.answers.length;
+       const affected=review({...next,decisions:{}}).rows.filter(x=>x.src===newSource);
+       for(const item of affected){delete next.decisions[item.id];delete next.waivers[item.key]}
+     }
    }
    if(next.answers.length===s.answers.length)throw Error('Enter a client answer first.');
    if(combined(next).text.length>15000||next.answers.length>500)throw Error('Combined request exceeds the review limit.');
@@ -194,7 +198,7 @@ async function action(a,i){
    }
    propose(next,'Change applicability');break;
  }
- case 'version':if(p){snapshot('Manual snapshot');render()}break;
+ case 'version':if(p&&page!==8){snapshot('Manual snapshot');render()}break;
  case 'restore':if(confirm('Restore v'+(+i+1)+' as a new version? Unsaved edits in the current draft will be replaced.')){const x=p;select(x);p.work=clone(x.versions[i].s);snapshot('Restored v'+(+i+1));render()}break;
  case 'generate':if(!s.edited||confirm('Replace your edited draft?')){s.edited=false;s.brief=draftText(s);save();render()}break;
  case 'copy':await navigator.clipboard.writeText(s.brief);el('save').textContent='Copied';break;

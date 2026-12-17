@@ -13,7 +13,7 @@ const category=k=>({design:'constraints',hosting:'constraints',pages:'features',
 const normalize=s=>s.toLowerCase().replace(/\s+/g,' ').trim();
 const topics=[
  ['scope',/\b(?:e-commerce website|website|mobile app|desktop app|dashboard|inventory system|web app|online store|landing page|prototype|monitoring system|chatbot|portal|device|application|tracker|controller)\b/gi],
- ['features',/\b(?:login|authentication|sign[- ]in|registration|payments?|shopping cart|checkout|contact form|product listings?|product search|image uploads?|file uploads?|SMS alerts?|email alerts?|alerts?|notifications?|inventory management|stock tracking|reports?|CSV export|PDF export|search|filters?|Bluetooth|Wi-Fi|cloud storage|GPS|offline mode|temperature sensor|data logging|booking calendar|admin panel)\b/gi],
+ ['features',/\b(?:(?:(?:student|faculty|admin|staff) )?login|authentication|sign[- ]in|(?:customer |product )?registration|(?:Razorpay )?(?:online )?payments?(?: integration| gateway)?|shopping cart|checkout|contact form|product listings?|product search|image uploads?|file uploads?|SMS alerts?|email alerts?|alerts?|notifications?|inventory management|stock tracking|monthly attendance reports|QR code attendance|facial recognition|order tracking|invoice generation|soil moisture sensor|(?:four-channel )?relay module|water pump|reports?|CSV export|PDF export|search|filters?|Bluetooth|Wi-Fi|cloud storage|GPS|offline mode|temperature sensor|data logging|booking calendar|admin panel)\b/gi],
  ['constraints',/\b(?:STM32\w*|ESP32|Android|Windows|iOS|mobile-friendly|responsive|Razorpay|Stripe|Linux|offline only)\b/gi],
  ['budget',/(?:₹|\$|€|£|\b(?:INR|USD|EUR|GBP|Rs\.?))\s*\d[\d,]*(?:\.\d+)?[kK]?|\b\d[\d,]*\s*(?:rupees|INR|USD|dollars)\b/gi],
  ['deadline',/\b(?:\d{4}-\d\d-\d\d|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\w*(?:,? \d{4})?|\d+\s+(?:days?|weeks?|months?))\b/gi]
@@ -26,7 +26,7 @@ function identity(key,value){
  if(['budget','deadline'].includes(key))return key;
  let v=normalize(value);
  if(/^(authentication|sign[- ]in)$/.test(v))v='login';
- if(/^payments?$/.test(v))v='payment';
+ if(/^(?:razorpay )?(?:online )?payments?(?: integration| gateway)?$/.test(v))v='payment';
  return key+'/'+v;
 }
 function combined(s){
@@ -51,8 +51,8 @@ function review(s,ai=null){
      const vague=conditional.test(line), found=new Set();
      function item(k,v,pos,uncertain=false,topic=v){
        const before=line.slice(0,pos).split(/\b(?:but|however)\b|,\s*(?=(?:include|add|require)\b)/i).pop();
-       const neg=negative.test(before)||/^\s+(?:is |are )?(?:not required|excluded|prohibited)/i.test(line.slice(pos+v.length));
-       const status=vague||uncertain?'Open':neg?'Excluded':'Confirmed';
+       const neg=negative.test(before)||/^\s+(?:(?:connectivity|control|support|access|functionality|system)\s+)?(?:(?:is|are|must|should|will|shall)\s+)?(?:not\b|excluded|prohibited|forbidden|disabled|banned|isn't|aren't)/i.test(line.slice(pos+v.length));
+       const status=neg&&!/\b(?:if|unless|maybe|optional)\b|\?/i.test(line)?'Excluded':vague||uncertain?'Open':'Confirmed';
        put(src,k,v,base+pos,status,status==='Open'?'Qualified or unclear wording':neg?'Explicit exclusion':'Explicit source',topic);
        found.add(k);
      }
@@ -75,6 +75,7 @@ function review(s,ai=null){
      if(injection.test(line))return;
      const within=rows.filter(y=>y.src===src.id&&y.key===k&&y.start<start+value.length&&y.end>start);
      if(within.length)return;
+     if(k==='features'&&rows.some(y=>y.src===src.id&&y.state!=='Confirmed'&&y.start<start+value.length&&y.end>start))return;
      const context=raw.slice(0,start).split(/[.!;\n]/).pop()+value+raw.slice(start+value.length).split(/[.;!\n]/)[0];
      const ambiguous=open||conditional.test(context)||negative.test(context)||(/^(budget|deadline)$/.test(k)&&!new RegExp(topics.find(t=>t[0]===k)[1].source,'i').test(value));
      put(src,k,value,start,ambiguous?'Open':'Confirmed',x.reason||'Source match');
@@ -98,7 +99,7 @@ function review(s,ai=null){
  const risks=keys.map(k=>{
    const [weight,label,question,action]=categories[k],list=rows.filter(x=>x.key===k&&x.state!=='Superseded');
    const conflict=list.some(x=>x.state==='Conflict'),open=list.some(x=>x.state==='Open'),yes=list.some(x=>x.state==='Confirmed');
-   const waived=s.waivers[k]&&!conflict;
+   const waived=conflict?'':s.waivers[k];
    const credit=conflict||!yes?0:open?.5:1;
    return {k,label,question,action,weight,credit,waived:waived||'',severity:conflict?'Critical':waived||credit===1?'Low':credit?'Medium':'High',reason:conflict?'Contradiction':open?'Ambiguous':yes?'Supported':'Missing decision'};
  });
