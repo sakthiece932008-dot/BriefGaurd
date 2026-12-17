@@ -1,4 +1,4 @@
-"""BriefGuard local LLM integration. No client data is stored by this app."""
+"""BriefGuard local LLM integration. Desktop projects are stored locally."""
 import json, os, re, time
 from pathlib import Path
 from typing import Literal
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, ConfigDict
 MODEL = os.getenv('BRIEFGUARD_MODEL', 'Qwen3-4B-Instruct-2507-Q4_K_M')
 BASE = 'http://127.0.0.1:' + os.getenv('BRIEFGUARD_LLM_PORT','8081')
 ROOT = Path(__file__).resolve().parent
-app = FastAPI(title='BriefGuard', version='0.8.1')
+app = FastAPI(title='BriefGuard', version='1.0')
 Category = Literal['scope','features','pages','design','deadline','budget','content','hosting','acceptance','constraints','other']
 LABELS = dict(scope='Project scope',features='Functional requirement',pages='Pages / screens',design='Design and usability',deadline='Delivery timeline',budget='Budget',content='Content responsibilities',hosting='Hosting / deployment',acceptance='Acceptance criteria',constraints='Technical / other constraints',other='Other requirement')
 HIGH = {'scope','features','deadline','budget','acceptance','constraints'}
@@ -518,7 +518,7 @@ def analyze_llm(text, call=chat, mode='thorough'):
     return dict(original=text,confirmed=confirmed,unclear=unclear,missing=missing,deliverables=deliverables,questions=sorted(qs.values(),key=lambda q:not q['high']),engine='llm',model=MODEL,rejected_evidence=dropped,analysis_mode=mode,elapsed_seconds=round(time.perf_counter()-started,2))
 
 @app.get('/')
-def home(): return FileResponse(ROOT/'index.html')
+def home(): return FileResponse(ROOT/'web'/'index.html')
 @app.get('/api/health')
 def health():
     try:
@@ -534,3 +534,8 @@ def review(body:ReviewRequest):
         print(f'BriefGuard analysis failed: {type(exc).__name__}', flush=True)
         # Avoid returning source text, provider traces or secrets.
         raise HTTPException(503,'Local LLM unavailable or invalid response. Check the embedded model and try again.') from exc
+
+from fastapi.staticfiles import StaticFiles
+import storage
+storage.install(app)
+app.mount("/", StaticFiles(directory=ROOT/"web"), name="assets")

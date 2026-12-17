@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'">
+<title>BriefGuard • Project workspace</title><link rel="stylesheet" href="style.css"></head>
+<body><aside><strong class="brand"><svg viewBox="0 0 36 40" width="31" aria-hidden="true"><path fill="#5adfc3" d="M18 1 34 7v12q-1 12-16 20Q3 30 2 19V7Z"/><path fill="none" stroke="#142f38" stroke-width="3.5" d="m10 19 6 6 11-13"/></svg> BriefGuard</strong>
+<label for="project">CURRENT PROJECT</label><select id="project"></select>
+<nav aria-label="Workspace"></nav><footer><div id="local"></div>v1.0 · Team Viyon Tech</footer></aside>
+<main><header><span id="path"></span><div class="bar"><span role="status" id="save"></span><button data-do="theme" id="theme">Dark mode</button><button data-do="new" class="primary">＋ New project</button></div></header>
+<div id="alert" role="alert"></div><div id="busy" role="status"></div>
+<section id="view"></section>
+<template id="modes"><option value="hybrid">Hybrid AI</option><option value="fast">Fast AI</option><option value="thorough">Thorough AI</option><option value="rules">Rules only</option></template>
+</main><script src="rules.js"></script><script src="review.js"></script><script src="exports.js"></script><script src="workspace.js"></script></body></html>

@@ -11,3 +11,12 @@ dist/
 .env
 .env.*
 !.env.example
+release-dist/
+release-build/
+.buildenv/
+downloads/
+submission/
+*.db
+*.sqlite*
+*.spec
+

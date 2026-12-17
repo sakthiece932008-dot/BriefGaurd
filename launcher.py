@@ -11,7 +11,7 @@ def main():
     root=Path(sys.executable).resolve().parent if getattr(sys,'frozen',False) else Path(__file__).resolve().parent
     # Source mode reuses already-built model and native assets; no executable rebuild.
     if not getattr(sys,'frozen',False) and not (root/'model').is_dir():
-        root=next((p for p in (root/'dist'/'BriefGuard',root/'release-dist'/'BriefGuard') if (p/'runtime'/'llama-server.exe').is_file() and (p/'model'/'Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf').is_file()),root)
+        root=next((p for p in (root/'dist'/'BriefGuard',root/'release-dist'/'BriefGuard',root.parent/'release-dist'/'BriefGuard') if (p/'runtime'/'llama-server.exe').is_file() and (p/'model'/'Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf').is_file()),root)
     model=root/'model'/'Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf'
     server=root/'runtime'/'llama-server.exe'
     for path in (model,server):
@@ -67,7 +67,9 @@ def main():
                 for _ in range(100):
                     try:
                         with urlopen(url,timeout=1) as r:
-                            if r.status==200: webbrowser.open(url); return
+                            if r.status==200:
+                                if not os.getenv("BRIEFGUARD_HEADLESS"): webbrowser.open(url)
+                                return
                     except Exception: time.sleep(.2)
             threading.Thread(target=open_when_ready,daemon=True).start()
             print(f'BriefGuard running at {url}. Keep this window open; Ctrl+C to stop.',flush=True)
@@ -77,3 +79,4 @@ def main():
             try: proc.wait(timeout=10)
             except subprocess.TimeoutExpired: proc.kill(); proc.wait()
 if __name__=='__main__': main()
+
