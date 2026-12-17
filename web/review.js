@@ -107,7 +107,8 @@ function review(s,ai=null){
  const score=total?Math.round(100*active.reduce((n,x)=>n+x.credit*x.weight,0)/total):0;
  const questions=active.filter(x=>x.credit!==1);
  const deliverables=[...new Set(rows.filter(x=>x.state==='Confirmed'&&['scope','features'].includes(x.key)).map(x=>x.value))];
- return {rows,risks,total,score,questions,deliverables,engine:ai?'Local Qwen · '+ai.analysis_mode:'Browser rules',seconds:ai?.elapsed_seconds};
+ const online=ai?.analysis_mode==='hosted';
+ return {rows,risks,total,score,questions,deliverables,engine:online?'Online AI · GPT-4.1 mini':ai?'Local Qwen · '+ai.analysis_mode:'Browser rules',seconds:ai?.elapsed_seconds,...(online?{onlineQuestions:ai.questions}:{})};
 }
 function compare(a,b){
  const out=[],left=a.review.rows,right=b.review.rows;

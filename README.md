@@ -1,5 +1,7 @@
 # BriefGuard 1.0
 
+The production Netlify site offers an optional hosted review under Analyse. Review with AI sends the original request and applied answers (up to 5,000 characters) through Netlify AI Gateway to GPT-4.1 mini. It omits the edited brief, project name and other projects. Avoid sensitive data. The server uses Netlify runtime credentials, no-store responses and a per-IP limit of five requests per minute. The team free credit allowance is finite. Browser rules remain the default. Run node --test test_hosted.mjs for the gateway contract tests. A static file upload alone does not deploy the function.
+
 Team Viyon Tech / CodeEncoders India 2026
 
 ## Windows portable edition
@@ -12,7 +14,7 @@ The desktop edition stores a private workspace and one previous save under %LOCA
 
 ## Source and checks
 
-The app entry point is web/index.html via launcher.py. The root index.html is the unchanged Round 2 regression fixture. Publish only web/ for Netlify. There is no public inference API configured. See NOTICE.md.
+The app entry point is web/index.html via launcher.py. The root index.html is the unchanged Round 2 regression fixture. Netlify publishes web/ and deploys netlify/functions/review.mjs from the linked repository. See NOTICE.md.
 
 Use Python 3.12 x64 in .buildenv here or in the parent directory with requirements.txt, requirements-dev.txt and PyInstaller. Node runs rule checks. For a source launch keep the model and runtime directories alongside launcher.py or in release-dist/BriefGuard here or in its parent. Use Run-BriefGuard.bat. Verify-BriefGuard.bat runs the original live tests. Run python -m unittest test_llm test_release test_live_regression test_additional_regressions test_conflict_guard test_storage, node test.js and node test_workspace.js. Install Playwright separately for browser checks. Set CHROMIUM_PATH to Chrome, PYTHONUTF8=1 and BG_EVIDENCE to an existing empty output directory. Run python test_browser.py, python qa.py static and python qa.py source. Tests use synthetic data.
 

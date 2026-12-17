@@ -7,6 +7,15 @@ const pages=['Dashboard','Analyse','Clarify','Readiness & risks','Versions','Bri
 let db={schema:1,projects:[],dark:false,mode:'hybrid'},rev=0,desktop=false,ready=false,volatile=false,locked=false;
 let page=0,p=null,proposal=null,job=null,serial=Promise.resolve(),drafts={},left=0,right=0;
 const storageKey='briefguard.v1',cache=new Map();
+const hosted=location.origin==='https://briefguard.netlify.app';
+const aiName='Online AI · GPT-4.1 mini';
+function onlinePanel(){
+ const button=btn('online','Review with AI','primary').replace('<button','<button '+(job?'disabled':''));
+ return '<article class="online"><div class="heading"><h2>'+aiName+'</h2>'+button+'</div><p>Optional · Sends the original request and client answers to OpenAI through Netlify for this review. Leave sensitive data out. Rules only keeps analysis in this browser. Limit 5,000 characters.</p></article>';
+}
+function suggestions(r){
+ return Array.isArray(r.onlineQuestions)&&r.onlineQuestions.length?'<details open><summary>AI-suggested questions for the client</summary><ul>'+r.onlineQuestions.slice(0,3).map(q=>'<li>'+esc(q)+'</li>').join('')+'</ul></details>':'';
+}
 const msg=t=>el('alert').textContent=t;
 function validateProject(x){
  const str=v=>typeof v==='string'&&v.length<=150000;
@@ -61,7 +70,7 @@ function details(s){
 }
 function metric(label,v){return '<article><small>'+label+'</small><div class="metric">'+esc(v)+'</div></article>'}
 function dashboard(){
- return '<article class="hero"><div class="eyebrow">Project workspace</div><h1>Turn client requests into clear project briefs.</h1><p>Check the evidence, ask follow-up questions and track each decision from the first request to sign-off.</p>'+btn('new','Start a project →')+'</article>'+
+ return '<article class="hero"><div class="eyebrow">Project workspace</div><h1>Turn client requests into clear project briefs.</h1><p>'+(hosted?'Start with instant browser rules. Choose Review with AI in Analyse for a second look and suggested client questions.':'Check the evidence, ask follow-up questions and track each decision from the first request to sign-off.')+'</p>'+btn('new','Start a project →')+'</article>'+
  '<div class="grid">'+metric('Projects',db.projects.length)+metric('Open questions',db.projects.reduce((n,x)=>n+x.work.review.questions.length,0))+metric('Saved versions',db.projects.reduce((n,x)=>n+x.versions.length,0))+'</div><article><h2>Projects</h2>'+
  (db.projects.map((x,i)=>'<div class="row"><div class="grow"><b>'+esc(x.name)+'</b><div class="sub">v'+x.versions.length+' · '+date(x.versions.at(-1).time)+'</div></div>'+tag(x.work.review.score+'% ready')+btn('open','Open','',i)+btn('remove','Delete','danger',i)+'</div>').join('')||'<p>No projects yet. Start with a request or try a sample.</p>')+'</article>'+samples();
 }
@@ -105,8 +114,11 @@ function render(){
  if(page===5)body+='<article><h2>Deliverables</h2>'+ (r.deliverables.map((x,i)=>'<div><label><input type="checkbox" data-check="'+i+'" '+(s.done.includes(x)?'checked':'')+'> '+esc(x)+'</label></div>').join('')||'No confirmed items yet.')+'</article><article><label>Project brief '+(s.edited?'· Edited':'')+'<textarea rows="16" id="brief">'+esc(s.brief)+'</textarea></label><div class="bar">'+btn('generate','Regenerate draft')+btn('copy','Copy brief')+btn('export','Export →','primary')+'</div></article>';
  if(page===6)body+='<article><h2>Current brief and evidence</h2><p>Each report includes unresolved decisions, source records and checklist status. JSON also contains every saved version.</p><div class="bar">'+['PDF','DOCX','TXT','JSON'].map(x=>btn('download',x==='JSON'?'JSON backup':x,'primary',x)).join('')+'</div><pre>'+esc(report(s))+'</pre></article>';
  }
+ if(hosted&&page===1&&s&&!proposal)body=body.replace('<article>',onlinePanel()+suggestions(r)+'<article>');
+ if(hosted&&proposal?.s.review.onlineQuestions&&page>0&&page<7)body=body.replace('<h2>Review proposed changes</h2>','<h2>Review proposed changes</h2>'+suggestions(proposal.s.review));
+ if(hosted&&el('modes')&&(page===8||(!p&&page>0&&page<7)))body=body.replace('The original stays unchanged.','Start with instant rules, then choose Review with AI to request an online review.');
  el('view').innerHTML=body;
- if(el('mode')){el('mode').value=ready?db.mode:'rules';el('mode').disabled=!ready;if(!ready)el('mode').parentElement.title='Local model unavailable. Browser rules only.'}
+ if(el('mode')){el('mode').value=ready?db.mode:'rules';el('mode').disabled=!ready;if(hosted)el('mode').parentElement.title='Online review is available separately in Analyse.';else if(!ready)el('mode').parentElement.title='Local model unavailable. Browser rules only.'}
 }
 
 function refresh(s,ai){
@@ -117,6 +129,31 @@ function refresh(s,ai){
 }
 function propose(s,note,ai){
  job=null;el('busy').textContent='';proposal={s:refresh(s,ai),note};render();scrollTo(0,0);
+}
+async function onlineReview(){
+ if(!hosted||job||!p||proposal)return;
+ const s=clone(p.work),text=combined(s).text;
+ if(text.length>5000)throw Error('Online AI accepts up to 5,000 characters including answers. Your current review is unchanged.');
+ const token=job={};
+ const key='hosted:'+text;
+ el('busy').textContent='Reviewing source evidence with GPT-4.1 mini… You can keep editing.';
+ render();
+ try{
+   let ai=cache.get(key);
+   if(!ai){
+     const res=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json','X-BriefGuard':'review'},body:JSON.stringify({text}),signal:AbortSignal.timeout(32000)});
+     if(!res.ok)throw Error(res.status===429?'AI request limit reached. Wait a minute before retrying.':res.status===422?'AI found no usable evidence.':'Online AI is unavailable. Try again later.');
+     ai=await res.json();
+     if(ai.engine!=='llm'||ai.model!=='gpt-4.1-mini'||!Array.isArray(ai.questions)||![ai.confirmed,ai.unclear].every(Array.isArray)||![...ai.confirmed,...ai.unclear].some(x=>x.evidence&&text.slice(x.start,x.end)===x.evidence))throw Error('AI evidence could not be verified.');
+     if(!volatile&&job===token){cache.clear();cache.set(key,ai)}
+   }
+   if(job===token)propose(s,aiName+' · '+Number(ai.elapsed_seconds).toFixed(1)+' s',ai);
+ }catch(e){
+   if(job===token){
+     job=null;el('busy').textContent='';render();
+     msg(e.message+' Your previous review is unchanged. Browser rules remain available.');
+   }
+ }
 }
 async function refine(){
  if(!ready||db.mode==='rules'){propose(clone(p.work),'Rules review');return}
@@ -161,6 +198,7 @@ async function action(a,i){
  case 'clarify':go(2);break;
  case 'export':go(6);break;
  case 'refine':await refine();break;
+ case 'online':await onlineReview();break;
  case 'answer':case 'all':{
    const next=clone(s);
    for(const k of a==='all'?keys:[i]){
