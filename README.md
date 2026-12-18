@@ -1,5 +1,36 @@
 # BriefGuard 1.0
 
+[Open the live workspace](https://briefguard.netlify.app/) · No account or demo password is required.
+
+## Run from a clean clone
+
+Use Git and Python 3.12. In a terminal run the following commands. On Windows you can substitute `py -3.12` for `python`. On macOS or Linux use `python3`.
+
+```sh
+git clone --branch round3/v1.0 --single-branch https://github.com/sakthiece932008-dot/BriefGaurd.git
+cd BriefGaurd
+python -m http.server 8765 --bind 127.0.0.1 --directory web
+```
+
+Open http://127.0.0.1:8765/ and stop the server with Ctrl+C when finished. The dashboard should show Guided samples. Serving only web/ runs the three upgrades locally without a model, npm or API keys. A 404 for the optional /api/workspace probe on this simple server selects browser storage. Use the live link for hosted AI. The root HTML file is an older regression fixture.
+
+1. Choose **Vague website**, select **Analyse request**, then **Clarify**.
+2. Enter **INR 25000** and **30 Dec 2026**. Review all answers and apply changes.
+3. Inspect **Readiness & risks** and compare the original and updated snapshots in **Versions**. Restore the original and verify a new revision appears.
+4. Edit the brief, save a version and refresh. Reopen the project. In **Export centre**, download JSON and import a copy in Settings.
+
+## Optional Windows AI setup
+
+Run these commands from the cloned repository in PowerShell with Python 3.12 x64. With an extracted portable release, copy its model and runtime directories beside launcher.py. Otherwise obtain the GGUF and runtime ZIP from MODEL_URL and RUNTIME_URL in build_portable.py. Verify both SHA-256 values with Get-FileHash before use. Place the GGUF in model and extract all native files together with llama-server.exe directly under runtime.
+
+```powershell
+py -3.12 -m venv .buildenv
+.\.buildenv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\Run-BriefGuard.bat
+```
+
+If port 8765 is occupied, use another available port in both the static server command and URL. The Windows launcher selects its own ports.
+
 The production Netlify site offers an optional hosted review under Analyse. Review with AI sends the original request and applied answers (up to 5,000 characters) through Netlify AI Gateway to GPT-4.1 mini. It omits the edited brief, project name and other projects. Avoid sensitive data. The server uses Netlify runtime credentials, no-store responses and a per-IP limit of five requests per minute. The team free credit allowance is finite. Browser rules remain the default. Run node --test test_hosted.mjs for the gateway contract tests. A static file upload alone does not deploy the function.
 
 Team Viyon Tech / CodeEncoders India 2026

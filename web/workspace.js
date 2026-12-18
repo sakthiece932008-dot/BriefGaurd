@@ -74,7 +74,7 @@ function dashboard(){
  '<div class="grid">'+metric('Projects',db.projects.length)+metric('Open questions',db.projects.reduce((n,x)=>n+x.work.review.questions.length,0))+metric('Saved versions',db.projects.reduce((n,x)=>n+x.versions.length,0))+'</div><article><h2>Projects</h2>'+
  (db.projects.map((x,i)=>'<div class="row"><div class="grow"><b>'+esc(x.name)+'</b><div class="sub">v'+x.versions.length+' · '+date(x.versions.at(-1).time)+'</div></div>'+tag(x.work.review.score+'% ready')+btn('open','Open','',i)+btn('remove','Delete','danger',i)+'</div>').join('')||'<p>No projects yet. Start with a request or try a sample.</p>')+'</article>'+samples();
 }
-function samples(){return '<article><h2>Guided samples</h2><p>Try adding a budget and deadline, or resolve two competing requirements.</p><div class="bar">'+['Vague website','Detailed brief','Conflicting scope'].map((x,i)=>btn('sample',x,'',i)).join('')+'</div></article>'}
+function samples(){return '<article><h2>Guided samples</h2><p>No login needed. Choose Vague website, select Analyse request, then open Clarify to add a budget and deadline.</p><div class="bar">'+['Vague website','Detailed brief','Conflicting scope'].map((x,i)=>btn('sample',x,'',i)).join('')+'</div></article>'}
 function modeSelect(){return '<label>Analysis mode <select id="mode">'+el('modes').innerHTML+'</select></label>'}
 function newForm(){return '<article><label>Project name<input type="text" id="name" maxlength="90" placeholder="Client or project"></label><label>Original request<textarea id="raw" rows="8" maxlength="15000" placeholder="Paste the client’s message here…"></textarea></label><p>English · 5–15,000 characters · The original stays unchanged.</p><div class="bar">'+modeSelect()+btn('create','Analyse request','primary')+'</div></article>'+samples()}
 function diff(a,b){
@@ -175,7 +175,10 @@ function apply(){
  const {s,note}=proposal;
  s.edited=p.work.edited;s.done=p.work.done.filter(x=>s.review.deliverables.includes(x));
  s.brief=s.edited?p.work.brief:draftText(s);
- p.work=s;proposal=null;drafts={};snapshot(note);render();
+ for(const answer of s.answers.slice(p.work.answers.length)){
+   if(drafts[answer.key]?.trim()===answer.text)delete drafts[answer.key];
+ }
+ p.work=s;proposal=null;snapshot(note);render();
 }
 async function action(a,i){
  msg('');
@@ -218,6 +221,7 @@ async function action(a,i){
    const a=s.answers[i];drafts[a.key]=a.text;render();const t=document.querySelector('[data-answer="'+a.key+'"]');if(t.closest('details'))t.closest('details').open=true;t.focus();break;
  }
  case 'apply':{
+   if(!proposal)return;
    const note=proposal.note;
    apply();
    if(note==='Client clarification'&&ready&&db.mode!=='rules')refine();
@@ -236,7 +240,14 @@ async function action(a,i){
    }
    propose(next,'Change applicability');break;
  }
- case 'version':if(p&&page!==8){snapshot('Manual snapshot');render()}break;
+ case 'version':if(p&&page!==8){
+   const last=p.versions.at(-1);
+   if(last?.note==='Manual snapshot'&&JSON.stringify(last.s)===JSON.stringify(p.work)){
+     if(el('save').textContent==='Saved')el('save').textContent='Saved · No changes since last version';
+     break;
+   }
+   snapshot('Manual snapshot');render();
+ }break;
  case 'restore':if(confirm('Restore v'+(+i+1)+' as a new version? Unsaved edits in the current draft will be replaced.')){const x=p;select(x);p.work=clone(x.versions[i].s);snapshot('Restored v'+(+i+1));render()}break;
  case 'generate':if(!s.edited||confirm('Replace your edited draft?')){s.edited=false;s.brief=draftText(s);save();render()}break;
  case 'copy':await navigator.clipboard.writeText(s.brief);el('save').textContent='Copied';break;
