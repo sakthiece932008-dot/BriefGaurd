@@ -6,6 +6,17 @@ const headers={'content-type':'application/json',origin,'x-briefguard':'review'}
 const text='🧾 Build a portal with parcel tracing. No login. Payments if approved.';
 const request=(body={text},extra={})=>new Request(origin+'/api/review',{method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)});
 const item=evidence=>({key:'features',state:'confirmed',evidence});
+test('Only the company site can make cross-origin reviews',async()=>{
+ const site='https://www.viyontech.cv';
+ for(const value of [site,site+'.example.com']){
+   const pre=await handler(new Request(origin+'/api/review',{method:'OPTIONS',headers:{origin:value}}));
+   assert.equal(pre.status,value===site?204:405);
+   assert.equal(pre.headers.get('access-control-allow-origin'),value===site?site:null);
+   const post=await handler(request({text:''},{origin:value}));
+   assert.equal(post.status,value===site?422:403);
+   assert.equal(post.headers.get('access-control-allow-origin'),value===site?site:null);
+ }
+});
 test('Reject requests before contacting a provider',async()=>{
  for(const [req,status] of [[new Request(origin),405],[request({text},{origin:'https://example.org'}),403],[request({text},{'content-type':'text/plain'}),415],[request({text,model:'other'}),422],[request({text:'a'.repeat(5001)}),422],[request({text:'x'}),422]])assert.equal((await handler(req)).status,status);
 });

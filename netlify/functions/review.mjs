@@ -39,8 +39,21 @@ export function grounded(text,result){
   return {confirmed,unclear,questions};
 }
 export default async function handler(req){
+  const origin=req.headers.get('origin');
+  if(origin==='https://www.viyontech.cv'){
+    const response=req.method==='OPTIONS' ? new Response(null,{status:204}) : await review(req);
+    response.headers.set('Access-Control-Allow-Origin',origin);
+    response.headers.set('Access-Control-Allow-Methods','POST');
+    response.headers.set('Access-Control-Allow-Headers','Content-Type, X-BriefGuard');
+    response.headers.set('Vary','Origin');
+    return response;
+  }
+  if(req.method==='POST' && origin!=='https://briefguard.netlify.app')return reply(403,{error:'Use the BriefGuard workspace'});
+  return review(req);
+}
+async function review(req){
   if(req.method!=='POST')return reply(405,{error:'POST required'});
-  if(req.headers.get('origin')!=='https://briefguard.netlify.app'||req.headers.get('x-briefguard')!=='review')return reply(403,{error:'Use the BriefGuard workspace'});
+  if(req.headers.get('x-briefguard')!=='review')return reply(403,{error:'Use the BriefGuard workspace'});
   if(req.headers.get('content-type')?.split(';')[0]!=='application/json')return reply(415,{error:'JSON required'});
   if(Number(req.headers.get('content-length'))>24000)return reply(413,{error:'Request too long'});
   const data=await req.json().catch(()=>null);

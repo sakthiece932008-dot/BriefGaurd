@@ -7,7 +7,8 @@ const pages=['Dashboard','Analyse','Clarify','Readiness & risks','Versions','Bri
 let db={schema:1,projects:[],dark:false,mode:'hybrid'},rev=0,desktop=false,ready=false,volatile=false,locked=false;
 let page=0,p=null,proposal=null,job=null,serial=Promise.resolve(),drafts={},left=0,right=0;
 const storageKey='briefguard.v1',cache=new Map();
-const hosted=location.origin==='https://briefguard.netlify.app';
+const gateway='https://briefguard.netlify.app';
+const hosted=location.origin===gateway || (location.origin==='https://www.viyontech.cv' && location.pathname.startsWith('/briefguard/'));
 const aiName='Online AI · GPT-4.1 mini';
 function onlinePanel(){
  const button=btn('online','Review with AI','primary').replace('<button','<button '+(job?'disabled':''));
@@ -141,7 +142,7 @@ async function onlineReview(){
  try{
    let ai=cache.get(key);
    if(!ai){
-     const res=await fetch('/api/review',{method:'POST',headers:{'Content-Type':'application/json','X-BriefGuard':'review'},body:JSON.stringify({text}),signal:AbortSignal.timeout(32000)});
+     const res=await fetch(gateway+'/api/review',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json','X-BriefGuard':'review'},body:JSON.stringify({text}),signal:AbortSignal.timeout(32000)});
      if(!res.ok)throw Error(res.status===429?'AI request limit reached. Wait a minute before retrying.':res.status===422?'AI found no usable evidence.':'Online AI is unavailable. Try again later.');
      ai=await res.json();
      if(ai.engine!=='llm'||ai.model!=='gpt-4.1-mini'||!Array.isArray(ai.questions)||![ai.confirmed,ai.unclear].every(Array.isArray)||![...ai.confirmed,...ai.unclear].some(x=>x.evidence&&text.slice(x.start,x.end)===x.evidence))throw Error('AI evidence could not be verified.');

@@ -1,6 +1,8 @@
 # BriefGuard 1.0
 
-[Open the live workspace](https://briefguard.netlify.app/) · No account or demo password is required.
+[Open BriefGuard](https://www.viyontech.cv/briefguard/) · [Netlify mirror](https://briefguard.netlify.app/) · No account or demo password is required.
+
+Each site stores its own projects in your browser. Use JSON backup and import to move between them. The company site publishes a copy of `web/` under `public/briefguard/` in company-web. Both sites use the same Netlify review function.
 
 ## Run from a clean clone
 
